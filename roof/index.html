@@ -602,6 +602,28 @@ a:focus-visible, button:focus-visible, summary:focus-visible, select:focus-visib
   overflow-wrap: anywhere; text-align: right; border-radius: 10px;
 }
 [data-theme="dark"] .law-tag.numeric { background: var(--tag-bg); color: #ffb74d; }
+
+/* 115 年修法標籤 */
+.rev-tag {
+  display: inline-block; vertical-align: 2px; margin-left: 6px;
+  font-size: .72rem; font-weight: 700; line-height: 1.5;
+  padding: 1px 8px; border-radius: 10px; white-space: nowrap;
+  border: 1px solid currentColor;
+}
+.rev-tag.old { color: #b42318; background: #fef3f2; }
+.rev-tag.rel { color: #1d6b3a; background: #ecfdf3; }
+.rev-tag.gone { color: #475467; background: #f2f4f7; }
+.rev-note {
+  margin-top: 6px; padding: 6px 10px; border-radius: 8px;
+  font-size: .82rem; line-height: 1.5; color: var(--text2);
+  background: var(--surface2); border-left: 3px solid var(--border);
+}
+.rev-note.old { border-left-color: #d92d20; }
+.rev-note.rel { border-left-color: #12b76a; }
+.rev-note.gone { border-left-color: #98a2b3; }
+[data-theme="dark"] .rev-tag.old { color: #fda29b; background: #3b1a17; }
+[data-theme="dark"] .rev-tag.rel { color: #75e0a7; background: #11291c; }
+[data-theme="dark"] .rev-tag.gone { color: #d0d5dd; background: #2a2e3a; }
 </style>
 </head>
 <body>
@@ -648,6 +670,7 @@ a:focus-visible, button:focus-visible, summary:focus-visible, select:focus-visib
 <option value="未完成" id="opt-incomplete">📝 未完成</option>
 <option value="錯題本" id="opt-wrong">⭐ 我的錯題本</option>
 <option value="金庫密碼">🔢 金庫密碼（261 題）</option>
+<option value="115修法">📜 115修法相關（23 題）</option>
 <optgroup label="── 依主題 ──">
 <option value="屋頂作業專業">屋頂作業專業（100 題）</option>
 <option value="職業安全衛生法與施行細則">職業安全衛生法與施行細則（48 題）</option>
@@ -764,6 +787,43 @@ function unmarkWrong(id) {
 let currentFilter = '全部';
 let currentSearch = '';
 
+// ── 115 年（2026-07-01 施行）修法標籤 ─────────────────────────────────────────
+// old：題庫答案是修正前舊法；rel：與修法相關，答案仍正確；gone：出自已廢止法律
+const REV_LABEL = { old: '⚠️ 115修法・答案為舊法', rel: '📜 115修法相關', gone: '🚫 法規已廢止' };
+const REVISIONS = {
+  758: ['old', '職安法第40條修正：死亡災害改為「5年以下有期徒刑、拘役或科或併科150萬元以下罰金」（舊法：3年以下、30萬元以下）。'],
+  656: ['old', '職安法第40條修正：違反第16條致死亡，刑度已改為「5年以下」有期徒刑（舊法：3年以下）。'],
+  645: ['old', '職安法第41條修正：停工通知後仍未停止作業，改為「3年以下有期徒刑、100萬元以下罰金」（舊法：1年以下、18萬元以下）。另：未通報死亡災害現由主管機關處罰鍰（第43條）。'],
+  128: ['old', '職安法第43條修正：未依第37條第2項通報，改處「5萬元以上300萬元以下罰鍰」（舊法：3萬～30萬元）。'],
+  551: ['old', '職安法第43條修正：規避、妨礙或拒絕檢查，改處「5萬元以上300萬元以下罰鍰」（舊法：3萬～30萬元；題庫答案為更早的勞安法數字）。'],
+  383: ['rel', '職安法第43條：未會同勞工代表調查，處5萬～300萬元罰鍰（已是新法數字，舊法為3萬～30萬元）。'],
+  725: ['rel', '僱用無資格人員操作危險性機械屬第43條行政罰鍰，115年修正後為5萬～300萬元（舊法3萬～30萬元）。'],
+  563: ['rel', '職安法第40條修正：致死亡災害刑度提高為5年以下、罰金150萬元以下；處罰對象答案不變。'],
+  552: ['rel', '職安法第46條：勞工不接受訓練仍處3,000元以下罰鍰，115年修法未變動。'],
+  756: ['rel', '職安法第46條：勞工不遵行工作守則仍處3,000元以下罰鍰，115年修法未變動。'],
+    9: ['rel', '營造標準第17條（115-06-30修正）：墜落防止依序為地面作業→永久設施→護欄護蓋→安全網→警示線→管制區→安全帶（安全帶排最後）。'],
+  615: ['rel', '營造標準第17條（115-06-30修正）：墜落防止依序為地面作業→永久設施→護欄護蓋→安全網→警示線→管制區→安全帶（安全帶排最後）。'],
+  689: ['rel', '營造標準第17條（115-06-30修正）：2公尺以上有墜落之虞仍須訂墜落災害防止計畫，答案不變。'],
+   39: ['rel', '營造標準第3、6條（115-06-30修正）：施工規劃階段與作業前都要實施風險評估。設施規則第21-3條：易踏穿屋頂作業前須風險評估並通報勞檢機構（116-01-01施行）。'],
+  678: ['rel', '營造標準第3、6條（115-06-30修正）：施工規劃階段與作業前都要實施風險評估。設施規則第21-3條：易踏穿屋頂作業前須風險評估並通報勞檢機構（116-01-01施行）。'],
+  147: ['rel', '營造標準第18條之1已於115年刪除；新建工廠鋼構屋頂邊緣護欄等規定見職業安全衛生設施規則第227條之1，答案不變。'],
+  314: ['rel', '營造標準第18條之1已於115年刪除；新建工廠鋼構屋頂邊緣護欄等規定見職業安全衛生設施規則第227條之1，答案不變。'],
+  313: ['rel', '營造標準第18條之1已於115年刪除；新建工廠鋼構屋頂相關規定見職業安全衛生設施規則第227條之1。'],
+  721: ['rel', '營造標準第18條之1已於115年刪除；新建工廠鋼構屋頂相關規定見職業安全衛生設施規則第227條之1。'],
+  220: ['gone', '《職業災害勞工保護法》已於111-05-01廢止，改由《勞工職業災害保險及保護法》規範，本題僅供參考。'],
+  334: ['gone', '《職業災害勞工保護法》已於111-05-01廢止，改由《勞工職業災害保險及保護法》規範，本題僅供參考。'],
+  433: ['gone', '《職業災害勞工保護法》已於111-05-01廢止，改由《勞工職業災害保險及保護法》規範，本題僅供參考。'],
+  175: ['gone', '選項中的《職業災害勞工保護法》已於111-05-01廢止，本題答案不受影響。'],
+};
+function revTag(q) {
+  const r = REVISIONS[q.id];
+  return r ? ` <span class="rev-tag ${r[0]}">${REV_LABEL[r[0]]}</span>` : '';
+}
+function revNote(q) {
+  const r = REVISIONS[q.id];
+  return r ? `<div class="rev-note ${r[0]}">${r[1]}</div>` : '';
+}
+
 // ── Source tag display ────────────────────────────────────────────────────────
 function srcTag(q) {
   const src = q.chapter || '';
@@ -832,7 +892,8 @@ function renderMultiCard(q) {
     <span class="q-num">Q${q.id} <span style="font-size:.75rem;font-weight:400;color:var(--primary)">複選</span></span>
     ${srcTag(q)}
   </div>
-  <div class="q-text">${q.text}</div>
+  <div class="q-text">${q.text}${revTag(q)}</div>
+  ${revNote(q)}
   <div class="multi-options">${optBtns}${submitBtn}</div>
   ${resultHtml}
 </div>`;
@@ -883,7 +944,8 @@ function renderTFCard(q) {
     <span class="q-num">Q${q.id}</span>
     ${srcTag(q)}
   </div>
-  <div class="q-text">${q.text}</div>
+  <div class="q-text">${q.text}${revTag(q)}</div>
+  ${revNote(q)}
   <div class="tf-options">${tfBtns}</div>
   ${resultHtml}
 </div>`;
@@ -938,7 +1000,8 @@ function renderCard(q) {
     <span class="q-num">Q${q.id}${numBadge}</span>
     ${srcTag(q)}
   </div>
-  <div class="q-text">${q.text}</div>
+  <div class="q-text">${q.text}${revTag(q)}</div>
+  ${revNote(q)}
   <div class="options">${optBtns}</div>
   ${resultHtml}
 </div>`;
@@ -963,6 +1026,8 @@ function filteredQuestions() {
     list = list.filter(q => wrongSet.has(q.id));
   } else if (currentFilter === '金庫密碼') {
     list = list.filter(q => q.isNumeric);
+  } else if (currentFilter === '115修法') {
+    list = list.filter(q => REVISIONS[q.id]);
   } else if (currentFilter === '是非題') {
     list = list.filter(q => q.type === 'truefalse');
   } else if (currentFilter === '複選題') {
@@ -985,6 +1050,7 @@ function filteredQuestions() {
 function filteredBase() {
   if (currentFilter === '錯題本') return wrongSet.size;
   if (currentFilter === '金庫密碼') return QUESTIONS.filter(q => q.isNumeric).length;
+  if (currentFilter === '115修法') return QUESTIONS.filter(q => REVISIONS[q.id]).length;
   if (currentFilter === '是非題') return QUESTIONS.filter(q => q.type === 'truefalse').length;
   if (currentFilter === '複選題') return QUESTIONS.filter(q => q.type === 'multiple').length;
   if (currentFilter === '未完成') return QUESTIONS.filter(q => !answered.has(q.id)).length;
@@ -1275,7 +1341,7 @@ updateProgress();
 updateWrongLabel();
 render();
 </script>
-<div class="site-ver">v261111.01</div>
+<div class="site-ver">v261210.01</div>
 <script>
 // One menu open at a time; close on outside press, Escape, or choosing an item.
 (function () {
