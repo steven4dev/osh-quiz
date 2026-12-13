@@ -629,6 +629,11 @@ a:focus-visible, button:focus-visible, summary:focus-visible, select:focus-visib
 [data-theme="dark"] .rev-result { color: #fda29b; }
 .rev-note.rel { border-left-color: #12b76a; }
 .rev-note.gone { border-left-color: #98a2b3; }
+.newlaw { display: none; font-weight: 600; color: #b42318; }
+.opt-btn.correct .newlaw, .opt-btn.correct-neg .newlaw,
+.show-answers .opt-btn[data-answer] .newlaw, .show-answers .opt-btn[data-neg-answer] .newlaw,
+.result-row .newlaw { display: inline; }
+[data-theme="dark"] .newlaw { color: #fda29b; }
 [data-theme="dark"] .rev-tag.old { color: #fda29b; background: #3b1a17; }
 [data-theme="dark"] .rev-tag.rel { color: #75e0a7; background: #11291c; }
 [data-theme="dark"] .rev-tag.gone { color: #d0d5dd; background: #2a2e3a; }
@@ -823,6 +828,18 @@ const REVISIONS = {
   433: ['gone', '《職業災害勞工保護法》已於111-05-01廢止，改由《勞工職業災害保險及保護法》規範，本題僅供參考。'],
   175: ['gone', '選項中的《職業災害勞工保護法》已於111-05-01廢止，本題答案不受影響。'],
 };
+// 原答案後面括弧補上新法內容（不改題庫原答案）
+const NEWLAW = {
+  758: '（新法：5年以下有期徒刑、拘役或科或併科150萬元以下罰金，職安法§40，115-07-01施行）',
+  656: '（新法：死亡災害已提高為5年以下有期徒刑，職安法§40，115-07-01施行）',
+  645: '（新法：已提高為3年以下有期徒刑、100萬元以下罰金，本選項變成錯的，應選(2)，職安法§41、§43，115-07-01施行）',
+  128: '（新法：5萬～300萬元罰鍰，職安法§43，115-07-01施行）',
+  551: '（新法：5萬～300萬元罰鍰，職安法§43，115-07-01施行）',
+  444: '（2027-01-01起：刪除「萬不得已」但書，除原廠設計可搭乘者外，堆高機不得載人，設施規則§116）',
+  366: '（2027-01-01起：堆高機除原廠設計可搭乘者外不得載人；高空工作車不得當上下設備，設施規則§116）',
+   13: '（2027-01-01起：堆高機除原廠設計可搭乘者外也不得載人，設施規則§116）',
+};
+function newLaw(q) { return NEWLAW[q.id] ? ` <span class="newlaw">${NEWLAW[q.id]}</span>` : ''; }
 function revTag(q) {
   const r = REVISIONS[q.id];
   return r ? ` <span class="rev-tag ${r[0]}">${REV_LABEL[r[0]]}</span>` : '';
@@ -1003,7 +1020,7 @@ function renderCard(q) {
       else if (num === ans.chosen) cls += ' wrong';
     }
     const ansAttr = num === q.answer ? (isNeg ? ' data-neg-answer' : ' data-answer') : '';
-    return `<button class="${cls}" ${disabled} data-id="${q.id}" data-num="${num}"${ansAttr}>(${num}) ${opt}</button>`;
+    return `<button class="${cls}" ${disabled} data-id="${q.id}" data-num="${num}"${ansAttr}>(${num}) ${opt}${num === q.answer ? newLaw(q) : ''}</button>`;
   }).join('\n');
 
   let resultHtml = '';
@@ -1016,7 +1033,7 @@ function renderCard(q) {
       resultHtml = `<div class="${okCls}">${okMsg}<button class="retry-btn" data-id="${q.id}">重試</button></div>`;
     } else {
       const negHint = isNeg ? '（反向題，選最不正確的）' : '';
-      resultHtml = `<div class="result-row bad show">❌ 答錯！${negHint}正解是 (${q.answer}) ${q.options[q.answer - 1]}<button class="retry-btn" data-id="${q.id}">重試</button></div>`;
+      resultHtml = `<div class="result-row bad show">❌ 答錯！${negHint}正解是 (${q.answer}) ${q.options[q.answer - 1]}${newLaw(q)}<button class="retry-btn" data-id="${q.id}">重試</button></div>`;
     }
   }
 
