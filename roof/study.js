@@ -1,6 +1,6 @@
 // 屋頂作業主管題庫・用 LINE 登入記錄做題進度（測試中）
 // - 記下每題作答（選了哪個答案）、錯題本、上次做到哪一題
-// - 用 LINE 登入（沿用全真群島的帳號伺服器、同一組配對碼），換手機也接得回進度；不登入照樣能練，進度存在這支手機
+// - 用 LINE 登入（勞安題庫自己的帳號伺服器，程式在 account-worker/），換手機也接得回進度；不登入照樣能練，進度存在這支手機
 // - 面板：上次做到第幾題［回到上次位置］、［接著做沒做過的題］（就是原本的「未完成」）
 // 開關：網址加 ?beta=1 打開（這支手機記住），?beta=0 關掉；正式開放時把 LIVE 改成 true。
 // 這支檔案在主程式之後載入，只在主程式的 saveAnswered／saveWrong 後面接上記錄，不改主程式的作答方式。
@@ -20,12 +20,12 @@
 
   // ── 進度紀錄 ─────────────────────────────────────────────────────────────────
   // localStorage 'osh-roof' = {v:2, r: {題號: [改動時間(秒), 選的答案 0=沒作答/1~4, 在錯題本 1/0]}, last: [時間(秒), 題號]}
-  // 同一個鍵也是雲端同步的鍵（全真群島 islands/account-merge.js 的 'osh-roof' 規則，兩邊格式要一致）
+  // 同一個鍵也是雲端同步的鍵（帳號伺服器 account-worker/src/merge.js 的 mergeBank，兩邊格式要一致）
   const SKEY = 'osh-roof';
   const nowSec = () => Math.floor(Date.now() / 1e3);
   const isObj = (o) => !!o && typeof o === 'object' && !Array.isArray(o);
   const int = (x) => (Number.isInteger(x) ? x : null);
-  // 與 islands/account-merge.js 的 cleanRoof 相同：每題取改動時間較新的那筆；上次位置取較新的
+  // 與 account-worker/src/merge.js 的 mergeBank 相同：每題取改動時間較新的那筆；上次位置取較新的
   function mergeRoof(a, b) {
     const r = {}; let last = null;
     for (const src of [a, b]) {
@@ -132,17 +132,23 @@
       redeem: redeemPair, logout, showRedeem: () => { acctUi.redeem = !acctUi.redeem; drawAcct(); } })[a.dataset.a]?.();
   });
 
-  // ── LINE 登入同步（全真群島帳號伺服器）────────────────────────────────────────
+  // ── LINE 登入同步（勞安題庫帳號伺服器）────────────────────────────────────────
   const LOCAL = /^(localhost|127\.0\.0\.1)$/.test(location.hostname);
-  const API = sp.get('acctapi') || (LOCAL ? 'http://localhost:8788' : 'https://islands-account.yiguandao2027.workers.dev');
-  const AKEY = 'islands-account';   // 和全真群島共用同一個登入（同一個網站 steven4dev.github.io）
+  const API = sp.get('acctapi') || (LOCAL ? 'http://localhost:8788' : 'https://osh-account.yiguandao2027.workers.dev');
+  const AKEY = 'osh-account';   // 勞安題庫自己的登入（其他題庫頁之後也用同一個）
   const readAcct = () => { try { const o = JSON.parse(ls.get(AKEY) || 'null'); return o && o.t ? o : null; } catch (e) { return null; } };
   const writeAcct = (o) => (o ? ls.set(AKEY, JSON.stringify(o)) : ls.del(AKEY));
   const acctUi = { msg: '', busy: false, code: '', exp: 0, redeem: false };
   let lastSent = '', dirty = true;
   function markDirty() { dirty = true; }
 
-  function loginLine() { location.href = API + '/auth/line/start?return=' + encodeURIComponent(location.href.split('#')[0]); }
+  // 先確認帳號伺服器已經開好（LINE 頻道設定完成），再轉去 LINE 登入
+  async function loginLine() {
+    let ok = false;
+    try { const r = await fetch(API + '/health', { credentials: 'omit' }); const j = await r.json(); ok = r.ok && j.line && j.keys; } catch (e) {}
+    if (!ok) { acctUi.msg = '⚠️ 雲端帳號伺服器還沒開通，暫時不能用 LINE 登入，進度先存在這支手機。'; drawAcct(); return; }
+    location.href = API + '/auth/line/start?return=' + encodeURIComponent(location.href.split('#')[0]);
+  }
   function logout() { writeAcct(null); acctUi.code = ''; acctUi.msg = '已登出。進度仍留在這支手機上。'; drawAcct(); }
   async function post(path, body, keepalive = false) {
     const r = await fetch(API + path, { method: 'POST', headers: { 'Content-Type': 'text/plain;charset=UTF-8' }, body: JSON.stringify(body), keepalive, credentials: 'omit' });
@@ -165,7 +171,7 @@
         if (canon(m) !== canon(S)) { S = m; saveS(); applyS(); }
       }
       writeAcct({ ...a, at: Date.now() });
-      acctUi.msg = remote ? (loud ? '✅ 已同步' : '') : '⚠️ 已登入，但雲端還沒開通題庫進度保存（帳號伺服器要更新），進度先存在這支手機';
+      acctUi.msg = remote ? (loud ? '✅ 已同步' : '') : '⚠️ 已登入，但雲端沒有回傳題庫進度，進度先存在這支手機';
     } catch (e) {
       if (e.message !== 'auth') acctUi.msg = `⚠️ 同步失敗（${/fetch|Load failed/i.test(e.message) ? '網路不穩' : e.message}），稍後會自動再試`;
     }
@@ -198,7 +204,7 @@
 <div class="row"><button data-a="sync" type="button">立即同步</button><button data-a="pair" type="button">📲 取得配對碼</button><button data-a="logout" type="button">登出</button></div>`;
       if (acctUi.code && acctUi.exp > Date.now()) h += `<div class="row"><span class="code">${esc(acctUi.code)}</span><span class="muted">到另一支手機的「輸入配對碼」輸入，${clock(acctUi.exp)} 前有效、只能用一次</span></div>`;
     } else {
-      h = `<div class="row"><span class="muted">☁️ 用 LINE 登入，換手機也接得回做到哪裡（和全真群島同一個登入；只存 LINE 匿名代號，不存名字、email）</span></div>
+      h = `<div class="row"><span class="muted">☁️ 用 LINE 登入，換手機也接得回做到哪裡（只存 LINE 匿名代號，不存名字、email）</span></div>
 <div class="row"><button class="line" data-a="login" type="button">用 LINE 登入・保存進度</button><button data-a="showRedeem" type="button">輸入配對碼</button></div>`;
       if (acctUi.redeem) h += `<div class="row"><input data-k="code" inputmode="numeric" maxlength="9" placeholder="8 位數" aria-label="配對碼"><button class="pri" data-a="redeem" type="button">登入</button></div>`;
     }

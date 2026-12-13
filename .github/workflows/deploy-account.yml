@@ -1,0 +1,64 @@
+# 部署勞安題庫的帳號伺服器（account-worker/）：GitHub App／網頁 → Actions →「部署勞安帳號伺服器」→ Run workflow
+# 需要先在這個 repo 的 Settings → Secrets and variables → Actions 加四個 secret：
+#   CLOUDFLARE_API_TOKEN（Cloudflare 的「Edit Cloudflare Workers」範本建立）、CLOUDFLARE_ACCOUNT_ID（Cloudflare 首頁右側的帳戶 ID）
+#   LINE_CHANNEL_ID、LINE_CHANNEL_SECRET（LINE Developers 後台新開的 LINE Login 頻道，Basic settings 裡）
+# SESSION_KEY、UID_KEY 第一次部署時自動產生隨機值，之後不會再改（UID_KEY 換了大家的紀錄就對不上）
+# 只會在有人手動按下時執行，推程式不會自動部署
+name: 部署勞安帳號伺服器
+
+on:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: deploy-osh-account
+  cancel-in-progress: false
+
+jobs:
+  deploy:
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        shell: bash
+        working-directory: account-worker
+    env:
+      CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+      CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
+      LINE_ID: ${{ secrets.LINE_CHANNEL_ID }}
+      LINE_SECRET: ${{ secrets.LINE_CHANNEL_SECRET }}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - name: 檢查 secret
+        run: |
+          miss=""
+          [ -z "$CLOUDFLARE_API_TOKEN" ] && miss="$miss CLOUDFLARE_API_TOKEN"
+          [ -z "$CLOUDFLARE_ACCOUNT_ID" ] && miss="$miss CLOUDFLARE_ACCOUNT_ID"
+          [ -z "$LINE_ID" ] && miss="$miss LINE_CHANNEL_ID"
+          [ -z "$LINE_SECRET" ] && miss="$miss LINE_CHANNEL_SECRET"
+          if [ -n "$miss" ]; then echo "::error::還沒設定：$miss"; exit 1; fi
+      - name: 安裝並部署
+        run: |
+          npm install --no-audit --no-fund
+          npx wrangler deploy 2>&1 | tee /tmp/deploy.log
+          test "${PIPESTATUS[0]}" = 0
+      - name: 寫入機密
+        run: |
+          printf '%s' "$LINE_ID" | npx wrangler secret put LINE_CHANNEL_ID
+          printf '%s' "$LINE_SECRET" | npx wrangler secret put LINE_CHANNEL_SECRET
+          # 讀不到現有機密清單就停下來，避免把 UID_KEY 換掉
+          have=$(npx wrangler secret list --format json) || { echo "::error::讀不到 Cloudflare 的機密清單，請再跑一次"; exit 1; }
+          for k in SESSION_KEY UID_KEY; do
+            if echo "$have" | grep -q "\"$k\""; then echo "$k 已經有了，不動"; else openssl rand -base64 32 | tr -d '\n' | npx wrangler secret put "$k"; echo "$k 已自動產生"; fi
+          done
+      - name: 檢查伺服器
+        run: |
+          sleep 5
+          url=$(grep -o 'https://[^ ]*workers\.dev' /tmp/deploy.log | head -1 || true)
+          echo "伺服器網址：${url:-看上面「安裝並部署」步驟裡 workers.dev 的網址}"
+          echo "LINE 後台的 Callback URL 要填：${url}/auth/line/callback"
+          if [ -n "$url" ]; then curl -s "$url/health"; echo; fi

@@ -1,0 +1,25 @@
+# 勞安題庫・帳號伺服器（LINE 登入＋做題進度同步）：Cloudflare Worker + Durable Objects（一個帳號一個 Durable Object）
+# 部署：GitHub → Actions →「部署勞安帳號伺服器」→ Run workflow（說明見 README.md）
+name = "osh-account"
+main = "src/index.js"
+compatibility_date = "2025-01-01"
+workers_dev = true
+
+[vars]
+# 登入完可以回去的網頁、可以呼叫 API 的網頁來源（逗號分隔）
+ALLOWED_ORIGINS = "https://steven4dev.github.io,http://localhost:8765,http://127.0.0.1:8765"
+# 機密（不寫在這裡，由部署流程從 GitHub 的 Actions secrets 寫進 Cloudflare）：
+# LINE_CHANNEL_ID、LINE_CHANNEL_SECRET（LINE Developers 後台新開的 LINE Login 頻道）
+# SESSION_KEY（簽登入憑證）、UID_KEY（把 LINE 代號轉成匿名編號，永遠不要換）：第一次部署時自動產生，之後不會再動
+
+[[durable_objects.bindings]]
+name = "VAULT"
+class_name = "Vault"
+
+[[durable_objects.bindings]]
+name = "PAIR"
+class_name = "Pair"
+
+[[migrations]]
+tag = "v1"
+new_sqlite_classes = ["Vault", "Pair"]
