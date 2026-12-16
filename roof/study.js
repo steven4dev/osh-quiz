@@ -1,4 +1,4 @@
-// 屋頂作業主管題庫・用 LINE 登入記錄做題進度（測試中）
+// 屋頂作業主管題庫・用 LINE 登入記錄做題進度（12-16 正式開放）
 // - 記下每題作答（選了哪個答案）、錯題本、上次做到哪一題
 // - 用 LINE 登入（勞安題庫自己的帳號伺服器，程式在 account-worker/），換手機也接得回進度；不登入照樣能練，進度存在這支手機
 // - 面板：上次做到第幾題［回到上次位置］、［接著做沒做過的題］（就是原本的「未完成」）
@@ -6,7 +6,7 @@
 // 這支檔案在主程式之後載入，只在主程式的 saveAnswered／saveWrong 後面接上記錄，不改主程式的作答方式。
 (function () {
   'use strict';
-  const LIVE = false;
+  const LIVE = true;
   const ls = {
     get(k) { try { return localStorage.getItem(k); } catch (e) { return null; } },
     set(k, v) { try { localStorage.setItem(k, v); return true; } catch (e) { return false; } },
