@@ -1,7 +1,7 @@
 // 屋頂作業主管題庫・用 LINE 登入記錄做題進度（12-16 正式開放）
 // - 記下每題作答（選了哪個答案）、錯題本、上次做到哪一題
 // - 用 LINE 登入（勞安題庫自己的帳號伺服器，程式在 account-worker/），換手機也接得回進度；不登入照樣能練，進度存在這支手機
-// - 面板：上次做到第幾題［回到上次位置］、［接著做沒做過的題］（就是原本的「未完成」）
+// - 面板：上次做到第幾題［上次位置］、［沒做過的題］（就是原本的「未完成」）
 // 開關：網址加 ?beta=1 打開（這支手機記住），?beta=0 關掉；正式開放時把 LIVE 改成 true。
 // 這支檔案在主程式之後載入，只在主程式的 saveAnswered／saveWrong 後面接上記錄，不改主程式的作答方式。
 (function () {
@@ -85,7 +85,7 @@
 #study .row{display:flex;flex-wrap:wrap;gap:8px;align-items:center}
 #study .big{font-size:1rem;font-weight:700}
 #study .muted{font-size:.82rem;color:var(--text2)}
-#study button{font-size:.88rem;padding:8px 12px;min-height:40px;border-radius:8px;border:1.5px solid var(--border);background:var(--surface2);color:var(--text);cursor:pointer}
+#study button{white-space:nowrap;font-size:.88rem;padding:8px 12px;min-height:40px;border-radius:8px;border:1.5px solid var(--border);background:var(--surface2);color:var(--text);cursor:pointer}
 #study button.pri{background:var(--primary);border-color:var(--primary);color:#fff;font-weight:600}
 #study button.line{background:#06c755;border-color:#06c755;color:#fff;font-weight:600}
 #study button:disabled{opacity:.5;cursor:default}
@@ -97,7 +97,7 @@
   const panel = document.createElement('section'); panel.id = 'study'; panel.setAttribute('aria-label', '做題進度');
   panel.innerHTML = `
 <div class="row"><span class="big" data-k="last"></span></div>
-<div class="row"><button class="pri" data-a="last" type="button">📍 回到上次位置</button><button data-a="new" type="button"></button></div>
+<div class="row"><button class="pri" data-a="last" type="button">📍 上次位置</button><button data-a="new" type="button"></button></div>
 <div class="acct" data-k="acct"></div>`;
   grid.insertBefore(panel, grid.firstChild);
 
@@ -108,7 +108,7 @@
     panel.querySelector('[data-k=last]').textContent = L ? `📍 上次做到第 ${L[1]} 題（${hm(L[0] * 1e3)}）` : `已作答 ${answered.size} / ${TOTAL} 題`;
     panel.querySelector('[data-a=last]').style.display = L ? '' : 'none';
     const left = QUESTIONS.filter((q) => !answered.has(q.id)).length, btn = panel.querySelector('[data-a=new]');
-    btn.disabled = !left; btn.textContent = left ? `▶ 接著做沒做過的題（${left}）` : `🎉 ${TOTAL} 題都做過了`;
+    btn.disabled = !left; btn.textContent = left ? `▶ 沒做過的題（${left}）` : `🎉 ${TOTAL} 題都做過了`;
   }
   const topOff = () => { const top = document.querySelector('.sticky-top'); return top ? top.offsetHeight : 0; };
   function pick(v) {
